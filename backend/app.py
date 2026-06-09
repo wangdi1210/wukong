@@ -17,6 +17,23 @@ CORS(app)
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'database.db')
 
+# ADB 路径
+ADB_PATH = None
+_project_dir = os.path.dirname(os.path.dirname(__file__))
+_candidate_paths = [
+    os.path.join(_project_dir, 'platform-tools', 'adb.exe'),
+    r"C:\Users\wang.di\AppData\Local\Android\Sdk\platform-tools\adb.exe",
+    r"C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe",
+]
+for _p in _candidate_paths:
+    if os.path.exists(_p):
+        ADB_PATH = _p
+        break
+if ADB_PATH is None:
+    # 最后尝试从系统 PATH 找
+    import shutil
+    ADB_PATH = shutil.which('adb') or 'adb'
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -293,8 +310,10 @@ def check_environment():
     except:
         pass
     
+    result['adb_path'] = ADB_PATH
+    
     try:
-        r = subprocess.run(['adb', 'devices'], capture_output=True, text=True, timeout=5)
+        r = subprocess.run([ADB_PATH, 'devices'], capture_output=True, text=True, timeout=5)
         if r.returncode == 0:
             result['adb'] = True
             lines = r.stdout.strip().split('\n')
@@ -314,7 +333,7 @@ def get_adb_devices():
     import subprocess
     
     try:
-        r = subprocess.run(['adb', 'devices'], capture_output=True, text=True, timeout=5)
+        r = subprocess.run([ADB_PATH, 'devices'], capture_output=True, text=True, timeout=5)
         output = r.stdout.strip()
         return jsonify({'code': 0, 'data': output})
     except Exception as e:

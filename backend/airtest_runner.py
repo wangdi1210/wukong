@@ -354,18 +354,33 @@ class AirtestRunner:
         
         return results
     
+    def _find_adb(self):
+        """查找 ADB 可执行文件"""
+        _candidates = [
+            os.path.join(os.path.dirname(os.path.dirname(__file__)), 'platform-tools', 'adb.exe'),
+            r"C:\Users\wang.di\AppData\Local\Android\Sdk\platform-tools\adb.exe",
+            r"C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe",
+        ]
+        for p in _candidates:
+            if os.path.exists(p):
+                return p
+        import shutil
+        return shutil.which('adb') or 'adb'
+    
     def check_environment(self):
         """检查运行环境"""
+        _adb = self._find_adb()
         checks = {
             'airtest': AIRTEST_AVAILABLE,
             'adb': False,
+            'adb_path': _adb,
             'device': False,
             'details': {}
         }
         
         # 检查 ADB
         try:
-            result = subprocess.run(['adb', 'devices'], capture_output=True, text=True, timeout=5)
+            result = subprocess.run([_adb, 'devices'], capture_output=True, text=True, timeout=5)
             checks['adb'] = result.returncode == 0
             if checks['adb']:
                 devices = [l for l in result.stdout.split('\n') if l and 'List' not in l and 'device' in l]
