@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试报告 - 职悟空UI自动化测试</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .header {
+            background: #fff;
+            border-bottom: 1px solid #e8e8e8;
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+        }
+        
+        .logo { font-size: 18px; font-weight: 600; color: #1890ff; }
+        .nav-menu { display: flex; gap: 32px; }
+        .nav-item {
+            color: #666; text-decoration: none; font-size: 14px;
+            padding: 4px 0; border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .nav-item:hover, .nav-item.active { color: #1890ff; border-bottom-color: #1890ff; }
+        
+        .main {
+            margin-top: 60px;
+            padding: 24px;
+            max-width: 1400px;
+            margin-left: auto; margin-right: auto;
+        }
+        
+        .page-title {
+            font-size: 20px; font-weight: 600;
+            margin-bottom: 24px;
+        }
+        
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .stat-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .stat-label {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 8px;
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 600;
+        }
+        .stat-value.blue { color: #1890ff; }
+        .stat-value.green { color: #52c41a; }
+        .stat-value.red { color: #ff4d4f; }
+        .stat-value.orange { color: #fa8c16; }
+        
+        .chart-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .chart-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        
+        .table-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #fafafa;
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 13px; font-weight: 600;
+            color: #666;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        td {
+            padding: 12px 16px;
+            font-size: 13px; color: #333;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        tr:hover td { background: #fafafa; }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 2px;
+            font-size: 12px;
+        }
+        .status-pass { background: #f6ffed; color: #52c41a; }
+        .status-fail { background: #fff1f0; color: #ff4d4f; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">职悟空 · UI自动化测试</div>
+        <div class="nav-menu">
+            <a href="index.html" class="nav-item">用例管理</a>
+            <a href="execute.html" class="nav-item">执行记录</a>
+            <a href="report.html" class="nav-item active">测试报告</a>
+        </div>
+        <div></div>
+    </div>
+    
+    <div class="main">
+        <div class="page-title">测试报告</div>
+        
+        <!-- 统计卡片 -->
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-label">总执行次数</div>
+                <div class="stat-value blue" id="totalExecutions">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">平均通过率</div>
+                <div class="stat-value green" id="avgPassRate">0%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">最近失败</div>
+                <div class="stat-value red" id="recentFailures">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">累计用例</div>
+                <div class="stat-value orange" id="totalCases">0</div>
+            </div>
+        </div>
+        
+        <!-- 图表区域 -->
+        <div class="chart-row">
+            <div class="chart-card">
+                <div class="chart-title">通过率趋势</div>
+                <div style="height: 250px;">
+                    <canvas id="trendChart" role="img" aria-label="通过率趋势图"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">模块分布</div>
+                <div style="height: 250px;">
+                    <canvas id="moduleChart" role="img" aria-label="模块分布图"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 最近执行记录 -->
+        <div class="chart-card" style="margin-bottom: 24px;">
+            <div class="chart-title">最近执行记录</div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>执行ID</th>
+                            <th>用例数</th>
+                            <th>通过</th>
+                            <th>失败</th>
+                            <th>通过率</th>
+                            <th>执行时间</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentTable">
+                        <tr>
+                            <td colspan="6" class="empty-state">
+                                <div style="font-size: 48px; margin-bottom: 16px;">📈</div>
+                                <div>暂无数据</div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            loadReportData();
+        });
+        
+        async function loadReportData() {
+            try {
+                // 获取执行记录
+                const execResponse = await fetch(`${API_BASE}/executions`);
+                const execResult = await execResponse.json();
+                
+                // 获取用例列表
+                const caseResponse = await fetch(`${API_BASE}/cases`);
+                const caseResult = await caseResponse.json();
+                
+                if (execResult.code === 0 && caseResult.code === 0) {
+                    const executions = execResult.data;
+                    const cases = caseResult.data;
+                    
+                    updateStats(executions, cases);
+                    renderCharts(executions);
+                    renderRecentTable(executions);
+                }
+            } catch (error) {
+                console.error('加载报告数据失败:', error);
+            }
+        }
+        
+        function updateStats(executions, cases) {
+            document.getElementById('totalExecutions').textContent = executions.length;
+            document.getElementById('totalCases').textContent = cases.length;
+            
+            if (executions.length > 0) {
+                const totalPass = executions.reduce((sum, e) => sum + (e.pass_count || 0), 0);
+                const totalCount = executions.reduce((sum, e) => sum + (e.total_count || 0), 0);
+                const avgRate = totalCount > 0 ? Math.round((totalPass / totalCount) * 100) : 0;
+                document.getElementById('avgPassRate').textContent = avgRate + '%';
+                
+                const recentFail = executions.filter(e => e.fail_count > 0).length;
+                document.getElementById('recentFailures').textContent = recentFail;
+            }
+        }
+        
+        function renderCharts(executions) {
+            if (executions.length === 0) return;
+            
+            // 通过率趋势图
+            const trendCtx = document.getElementById('trendChart').getContext('2d');
+            const labels = executions.slice(-10).map(e => '#' + e.id);
+            const passRates = executions.slice(-10).map(e => {
+                const total = e.total_count || 0;
+                const pass = e.pass_count || 0;
+                return total > 0 ? Math.round((pass / total) * 100) : 0;
+            });
+            
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '通过率 (%)',
+                        data: passRates,
+                        borderColor: '#52c41a',
+                        backgroundColor: 'rgba(82, 196, 26, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 模块分布图（模拟数据）
+            const moduleCtx = document.getElementById('moduleChart').getContext('2d');
+            new Chart(moduleCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['登录', '首页', '个人中心', '搜索', '其他'],
+                    datasets: [{
+                        data: [30, 25, 20, 15, 10],
+                        backgroundColor: ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#13c2c2']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, padding: 15 }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function renderRecentTable(executions) {
+            const tbody = document.getElementById('recentTable');
+            
+            if (executions.length === 0) return;
+            
+            const recent = executions.slice(0, 10);
+            
+            tbody.innerHTML = recent.map(e => {
+                const total = e.total_count || 0;
+                const pass = e.pass_count || 0;
+                const rate = total > 0 ? Math.round((pass / total) * 100) : 0;
+                
+                return `
+                    <tr>
+                        <td>#${e.id}</td>
+                        <td>${total}</td>
+                        <td>${pass}</td>
+                        <td>${e.fail_count || 0}</td>
+                        <td><span class="status-badge ${rate >= 80 ? 'status-pass' : 'status-fail'}">${rate}%</span></td>
+                        <td>${e.created_at}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>

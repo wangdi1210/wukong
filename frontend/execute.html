@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>执行记录 - 职悟空UI自动化测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .header {
+            background: #fff;
+            border-bottom: 1px solid #e8e8e8;
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+        }
+        
+        .logo { font-size: 18px; font-weight: 600; color: #1890ff; }
+        .nav-menu { display: flex; gap: 32px; }
+        .nav-item {
+            color: #666; text-decoration: none; font-size: 14px;
+            padding: 4px 0; border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .nav-item:hover, .nav-item.active { color: #1890ff; border-bottom-color: #1890ff; }
+        
+        .main {
+            margin-top: 60px;
+            padding: 24px;
+            max-width: 1400px;
+            margin-left: auto; margin-right: auto;
+        }
+        
+        .page-title {
+            font-size: 20px; font-weight: 600;
+            margin-bottom: 24px;
+        }
+        
+        .table-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #fafafa;
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 13px; font-weight: 600;
+            color: #666;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        td {
+            padding: 12px 16px;
+            font-size: 13px; color: #333;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        tr:hover td { background: #fafafa; }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 2px;
+            font-size: 12px;
+        }
+        .status-running { background: #e6f7ff; color: #1890ff; }
+        .status-completed { background: #f6ffed; color: #52c41a; }
+        .status-failed { background: #fff1f0; color: #ff4d4f; }
+        
+        .progress-bar {
+            width: 120px;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #52c41a;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+        .progress-text {
+            margin-left: 8px;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .action-link {
+            color: #1890ff;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .action-link:hover { text-decoration: underline; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        
+        /* 详情模态框 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 8px;
+            width: 700px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-title { font-size: 16px; font-weight: 600; }
+        .modal-close {
+            font-size: 20px; color: #999;
+            cursor: pointer; background: none; border: none;
+        }
+        .modal-body { padding: 24px; }
+        .detail-row {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .detail-label {
+            width: 100px;
+            color: #666;
+            font-size: 13px;
+        }
+        .detail-value {
+            flex: 1;
+            font-size: 13px;
+        }
+        
+        .result-pass { color: #52c41a; }
+        .result-fail { color: #ff4d4f; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">职悟空 · UI自动化测试</div>
+        <div class="nav-menu">
+            <a href="index.html" class="nav-item">用例管理</a>
+            <a href="execute.html" class="nav-item active">执行记录</a>
+            <a href="report.html" class="nav-item">测试报告</a>
+        </div>
+        <div></div>
+    </div>
+    
+    <div class="main">
+        <div class="page-title">执行记录</div>
+        
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>执行ID</th>
+                        <th>用例数</th>
+                        <th>执行状态</th>
+                        <th>通过/失败</th>
+                        <th>通过率</th>
+                        <th>执行时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="executionTable">
+                    <tr>
+                        <td colspan="7" class="empty-state">
+                            <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
+                            <div>暂无执行记录</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- 执行详情模态框 -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">执行详情</div>
+                <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="detailContent">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            loadExecutions();
+        });
+        
+        async function loadExecutions() {
+            try {
+                const response = await fetch(`${API_BASE}/executions`);
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    renderExecutions(result.data);
+                }
+            } catch (error) {
+                console.error('加载执行记录失败:', error);
+            }
+        }
+        
+        function renderExecutions(executions) {
+            const tbody = document.getElementById('executionTable');
+            
+            if (executions.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="empty-state">
+                            <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
+                            <div>暂无执行记录</div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = executions.map(e => {
+                const total = e.total_count || 0;
+                const pass = e.pass_count || 0;
+                const rate = total > 0 ? Math.round((pass / total) * 100) : 0;
+                
+                return `
+                    <tr>
+                        <td>#${e.id}</td>
+                        <td>${total} 个用例</td>
+                        <td><span class="status-badge status-${e.status}">${e.status === 'completed' ? '已完成' : '执行中'}</span></td>
+                        <td>${pass} / ${e.fail_count || 0}</td>
+                        <td>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${rate}%"></div>
+                            </div>
+                            <span class="progress-text">${rate}%</span>
+                        </td>
+                        <td>${e.created_at}</td>
+                        <td><a class="action-link" onclick="showDetail(${e.id})">查看详情</a></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        async function showDetail(executionId) {
+            try {
+                const response = await fetch(`${API_BASE}/executions/${executionId}`);
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    const data = result.data;
+                    const execution = data.execution;
+                    const details = data.details;
+                    
+                    let html = `
+                        <div class="detail-row">
+                            <div class="detail-label">执行ID</div>
+                            <div class="detail-value">#${execution.id}</div>
+                        </div>
+                        <div class="detail-row">
+                            <div class="detail-label">执行状态</div>
+                            <div class="detail-value">${execution.status === 'completed' ? '已完成' : '执行中'}</div>
+                        </div>
+                        <div class="detail-row">
+                            <div class="detail-label">总计/通过/失败</div>
+                            <div class="detail-value">${execution.total_count} / ${execution.pass_count} / ${execution.fail_count}</div>
+                        </div>
+                        <div class="detail-row">
+                            <div class="detail-label">执行时间</div>
+                            <div class="detail-value">${execution.created_at}</div>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <div style="font-weight: 600; margin-bottom: 12px;">用例执行详情</div>
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <thead>
+                                    <tr style="background: #fafafa;">
+                                        <th style="padding: 8px 12px; text-align: left; font-size: 12px;">用例</th>
+                                        <th style="padding: 8px 12px; text-align: left; font-size: 12px;">模块</th>
+                                        <th style="padding: 8px 12px; text-align: left; font-size: 12px;">状态</th>
+                                        <th style="padding: 8px 12px; text-align: left; font-size: 12px;">耗时</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    details.forEach(d => {
+                        html += `
+                            <tr style="border-bottom: 1px solid #f0f0f0;">
+                                <td style="padding: 8px 12px; font-size: 12px;">${d.case_title || '#' + d.case_id}</td>
+                                <td style="padding: 8px 12px; font-size: 12px;">${d.case_module || '-'}</td>
+                                <td style="padding: 8px 12px; font-size: 12px;" class="result-${d.status === 'passed' ? 'pass' : 'fail'}">${d.status === 'passed' ? '通过' : '失败'}</td>
+                                <td style="padding: 8px 12px; font-size: 12px;">${d.execution_time ? d.execution_time + 's' : '-'}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    
+                    document.getElementById('detailContent').innerHTML = html;
+                    document.getElementById('detailModal').classList.add('active');
+                }
+            } catch (error) {
+                console.error('加载详情失败:', error);
+            }
+        }
+        
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.remove('active');
+        }
+    </script>
+</body>
+</html>

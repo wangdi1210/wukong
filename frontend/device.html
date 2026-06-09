@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备管理 - 职悟空UI自动化测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa; color: #333; line-height: 1.6;
+        }
+        .header {
+            background: #fff; border-bottom: 1px solid #e8e8e8;
+            padding: 0 24px; height: 60px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+        }
+        .logo { font-size: 18px; font-weight: 600; color: #1890ff; }
+        .nav-menu { display: flex; gap: 32px; }
+        .nav-item {
+            color: #666; text-decoration: none; font-size: 14px;
+            padding: 4px 0; border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .nav-item:hover, .nav-item.active { color: #1890ff; border-bottom-color: #1890ff; }
+        
+        .main { margin-top: 60px; padding: 24px; max-width: 1200px; margin-left: auto; margin-right: auto; }
+        
+        .card {
+            background: #fff; border-radius: 8px; padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 16px;
+        }
+        .card-title {
+            font-size: 16px; font-weight: 600; margin-bottom: 16px;
+        }
+        
+        .step-list {
+            list-style: none; padding: 0;
+        }
+        .step-item {
+            padding: 16px 0;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex; gap: 16px; align-items: flex-start;
+        }
+        .step-num {
+            width: 28px; height: 28px;
+            background: #1890ff; color: #fff;
+            border-radius: 50%; display: flex;
+            align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 600; flex-shrink: 0;
+        }
+        .step-content { flex: 1; }
+        .step-title { font-weight: 500; margin-bottom: 4px; }
+        .step-desc { font-size: 13px; color: #666; }
+        
+        .status-box {
+            display: flex; gap: 24px; flex-wrap: wrap;
+        }
+        .status-indicator {
+            display: flex; align-items: center; gap: 8px;
+        }
+        .dot {
+            width: 12px; height: 12px; border-radius: 50%;
+        }
+        .dot.green { background: #52c41a; }
+        .dot.red { background: #ff4d4f; }
+        .dot.gray { background: #d9d9d9; }
+        
+        .code-block {
+            background: #f5f6fa; border-radius: 4px;
+            padding: 16px; font-size: 13px;
+            font-family: 'Courier New', monospace;
+            margin: 12px 0;
+            overflow-x: auto;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 4px;
+            border: 1px solid #d9d9d9;
+            background: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            margin-right: 8px;
+            text-decoration: none;
+            color: #333;
+        }
+        .btn-primary { background: #1890ff; color: #fff; border-color: #1890ff; }
+        .btn-primary:hover { background: #40a9ff; }
+        .btn-success { background: #52c41a; color: #fff; border-color: #52c41a; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">职悟空 · UI自动化测试</div>
+        <div class="nav-menu">
+            <a href="index.html" class="nav-item">用例管理</a>
+            <a href="execute.html" class="nav-item">执行记录</a>
+            <a href="report.html" class="nav-item">测试报告</a>
+            <a href="device.html" class="nav-item active">📱 设备</a>
+        </div>
+        <div></div>
+    </div>
+    
+    <div class="main">
+        <div class="card">
+            <div class="card-title">📱 连接设备</div>
+            <div id="deviceStatus">
+                <div class="status-box">
+                    <div class="status-indicator" id="airtestStatus">
+                        <span class="dot gray"></span> Airtest
+                    </div>
+                    <div class="status-indicator" id="adbStatus">
+                        <span class="dot gray"></span> ADB
+                    </div>
+                    <div class="status-indicator" id="deviceStatusDot">
+                        <span class="dot gray"></span> 设备
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top: 16px;">
+                <button class="btn btn-primary" onclick="checkEnv()">检查环境</button>
+                <span id="checkResult" style="margin-left: 12px; font-size: 13px; color: #666;"></span>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">📋 连接步骤</div>
+            <ol class="step-list">
+                <li class="step-item">
+                    <span class="step-num">1</span>
+                    <div class="step-content">
+                        <div class="step-title">开启手机开发者模式</div>
+                        <div class="step-desc">设置 → 关于手机 → 连续点击"版本号"7次 → 返回设置 → 出现"开发者选项"</div>
+                    </div>
+                </li>
+                <li class="step-item">
+                    <span class="step-num">2</span>
+                    <div class="step-content">
+                        <div class="step-title">开启USB调试</div>
+                        <div class="step-desc">设置 → 开发者选项 → USB调试 → 开启</div>
+                    </div>
+                </li>
+                <li class="step-item">
+                    <span class="step-num">3</span>
+                    <div class="step-content">
+                        <div class="step-title">连接手机到电脑</div>
+                        <div class="step-desc">用USB数据线连接手机，手机上选择"传输文件"模式，弹窗时点击"确定"</div>
+                    </div>
+                </li>
+                <li class="step-item">
+                    <span class="step-num">4</span>
+                    <div class="step-content">
+                        <div class="step-title">验证连接</div>
+                        <div class="step-desc">打开终端执行: <code>adb devices</code>，看到设备序列号即成功</div>
+                    </div>
+                </li>
+                <li class="step-item">
+                    <span class="step-num">5</span>
+                    <div class="step-content">
+                        <div class="step-title">运行测试</div>
+                        <div class="step-desc">在管理台创建用例，选择要执行的用例，点击"执行选中"</div>
+                    </div>
+                </li>
+            </ol>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">⚡ 快捷命令</div>
+            <div class="code-block">
+cd /d D:\WorkBuddy\知识库\职悟空\ui_auto_test
+python check_env.py          # 检查环境
+python airtest_scripts\test_zhizunkong.py  # 运行测试（独立脚本）</div>
+        </div>
+    </div>
+
+    <script>
+        async function checkEnv() {
+            const span = document.getElementById('checkResult');
+            span.innerHTML = '<span class="loading"></span> 检查中...';
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/env/check');
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    const env = result.data;
+                    
+                    document.getElementById('airtestStatus').innerHTML = 
+                        `<span class="dot ${env.airtest ? 'green' : 'red'}"></span> Airtest ${env.airtest ? '✅' : '❌'}`;
+                    
+                    document.getElementById('adbStatus').innerHTML = 
+                        `<span class="dot ${env.adb ? 'green' : 'red'}"></span> ADB ${env.adb ? '✅' : '❌'}`;
+                    
+                    document.getElementById('deviceStatusDot').innerHTML = 
+                        `<span class="dot ${env.device ? 'green' : 'red'}"></span> 设备 ${env.device ? '✅' : '❌'}`;
+                    
+                    if (env.device_list && env.device_list.length > 0) {
+                        span.innerHTML = `✅ 已连接 ${env.device_list.length} 台设备: ${env.device_list.join(', ')}`;
+                    } else if (env.adb) {
+                        span.innerHTML = '⚠️ ADB正常，但未检测到已连接设备';
+                    } else {
+                        span.innerHTML = '❌ ADB未安装，请安装Android Platform Tools';
+                    }
+                } else {
+                    span.innerHTML = '❌ 检查失败: ' + result.message;
+                }
+            } catch (e) {
+                span.innerHTML = '❌ 请先启动后端服务 (python app.py)';
+            }
+        }
+    </script>
+</body>
+</html>
