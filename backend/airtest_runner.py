@@ -46,14 +46,22 @@ class AirtestRunner:
         
         try:
             if self.device_serial:
-                # 连接到指定设备
-                connect_device(f"Android:///{self.device_serial}")
+                # 连接到指定设备，禁用截图加速避免Yosemite依赖问题
+                connect_device(f"Android://{self.device_serial}?cap_method=ADBORIG&touch_method=ADBTOUCH&ori_method=ADBORI")
             else:
                 # 自动连接第一个可用设备
-                connect_device("Android:///")
+                connect_device("Android:///?cap_method=ADBORIG&touch_method=ADBTOUCH&ori_method=ADBORI")
             
-            # 初始化 Poco（Android UI 控件识别）
-            self.poco = AndroidUiautomationPoco(use_airtest_input=True, screenshot_each_action=False)
+            time.sleep(1)
+            
+            # 初始化 Poco（Android UI 控件识别） - 尝试但不强求
+            try:
+                self.poco = AndroidUiautomationPoco(use_airtest_input=True, screenshot_each_action=False)
+                print(f"✅ Poco UI控件识别已启用")
+            except Exception as poco_err:
+                print(f"⚠️ Poco 初始化失败: {poco_err}")
+                print("⚠️ 将使用纯图像识别模式（依赖元素文本定位）")
+                self.poco = None
             
             print(f"✅ 设备连接成功: {self.device_serial or '自动连接'}")
             return True
@@ -124,9 +132,18 @@ class AirtestRunner:
             try:
                 # 先尝试 Poco 控件识别
                 if self.poco:
-                    element = self.poco(text=text)
-                    if element.exists():
-                        return element
+                    try:
+                        element = self.poco(text=text)
+                        if element.exists():
+                            return element
+                    except:
+                        pass
+                
+                # 纯文本定位方式：在屏幕上找包含该文本的区域
+                try:
+                    touch(Template(text))
+                except:
+                    pass
             except:
                 pass
             
