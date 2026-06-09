@@ -119,6 +119,9 @@
                     <div class="status-indicator" id="deviceStatusDot">
                         <span class="dot gray"></span> 设备
                     </div>
+                    <div class="status-indicator" id="yosemiteStatus">
+                        <span class="dot gray"></span> 中文输入
+                    </div>
                 </div>
             </div>
             <div style="margin-top: 16px;">
@@ -197,6 +200,9 @@ python airtest_scripts\test_zhizunkong.py  # 运行测试（独立脚本）</div
                     
                     document.getElementById('deviceStatusDot').innerHTML = 
                         `<span class="dot ${env.device ? 'green' : 'red'}"></span> 设备 ${env.device ? '✅' : '❌'}`;
+                    
+                    document.getElementById('yosemiteStatus').innerHTML = 
+                        `<span class="dot ${env.yosemite ? 'green' : 'red'}"></span> 中文输入 ${env.yosemite ? '✅ 已就绪' : '❌ 缺失'}`;
                     
                     if (env.device_list && env.device_list.length > 0) {
                         span.innerHTML = `✅ 已连接 ${env.device_list.length} 台设备: ${env.device_list.join(', ')}`;

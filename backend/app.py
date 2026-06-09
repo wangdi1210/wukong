@@ -268,6 +268,10 @@ def execute_cases():
             rate = round(pass_count/len(results)*100, 1) if results else 0
             log.info(f'总计: {len(results)}  |  通过: {pass_count}  |  失败: {fail_count}  |  通过率: {rate}%')
             
+            # 恢复原始输入法（Yosemite会霸占输入法）
+            log.section('清理')
+            runner.disconnect_device(logger=log)
+            
         except Exception as e:
             log.error(f'执行异常: {e}')
             import traceback
@@ -278,6 +282,11 @@ def execute_cases():
                 cursor2.execute('UPDATE executions SET status=? WHERE id=?', ('failed', execution_id))
                 conn2.commit()
                 conn2.close()
+                # 异常也尝试恢复输入法
+                try:
+                    runner.disconnect_device(logger=log)
+                except:
+                    pass
             except:
                 pass
     
@@ -354,6 +363,7 @@ def check_environment():
         'airtest': False,
         'adb': False,
         'device': False,
+        'yosemite': False,
         'device_list': []
     }
     
@@ -379,6 +389,17 @@ def check_environment():
         # adb devices 可能因为启动adb server而超时
         result['adb'] = True  # 至少 adb 命令找到了
         result['device'] = False
+    except:
+        pass
+    
+    # 检查Yosemite中文输入法
+    try:
+        r2 = subprocess.run(
+            'adb shell settings get secure default_input_method',
+            shell=True, capture_output=True, text=True, timeout=5
+        )
+        if 'yosemite' in r2.stdout.lower():
+            result['yosemite'] = True
     except:
         pass
     
