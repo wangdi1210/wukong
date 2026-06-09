@@ -823,12 +823,14 @@
         // 执行选中的用例
         async function executeSelected() {
             if (selectedCases.size === 0) {
-                showMessage('请先选择要执行的用例', 'error');
+                alert('请先选择要执行的用例');
                 return;
             }
             
+            if (!confirm(`确定要执行选中的 ${selectedCases.size} 个用例吗？`)) return;
+            
             const btn = document.getElementById('executeBtn');
-            btn.innerHTML = '<span class="loading"></span> 执行中...';
+            btn.innerHTML = '<span class="loading"></span> 提交中...';
             btn.disabled = true;
             
             try {
@@ -841,20 +843,19 @@
                 const result = await response.json();
                 
                 if (result.code === 0) {
-                    document.getElementById('resultTotal').textContent = result.data.total;
-                    document.getElementById('resultPass').textContent = result.data.pass;
-                    document.getElementById('resultFail').textContent = result.data.fail;
-                    document.getElementById('resultModal').classList.add('active');
-                    showMessage('执行完成', 'success');
+                    const execId = result.data.execution_id;
+                    alert(`✅ 执行已提交 (ID: #${execId})\n\n执行过程请查看「执行记录」详情页面的实时日志`);
+                    
+                    // 跳转到执行记录页面
+                    window.location.href = `execute.html`;
                 } else {
-                    showMessage(result.message, 'error');
+                    alert('提交失败: ' + result.message);
                 }
             } catch (error) {
-                showMessage('执行失败', 'error');
+                alert('提交失败，请检查后端服务是否启动');
             } finally {
                 btn.innerHTML = '执行选中';
                 btn.disabled = false;
-                updateExecuteButton();
             }
         }
         

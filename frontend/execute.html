@@ -165,6 +165,48 @@
         
         .result-pass { color: #52c41a; }
         .result-fail { color: #ff4d4f; }
+        
+        /* 日志样式 - 深色终端风格 */
+        .log-container {
+            background: #1e1e2e;
+            border-radius: 8px;
+            padding: 16px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-family: 'Cascadia Code', 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.9;
+            margin-top: 12px;
+            border: 1px solid #313244;
+        }
+        .log-line {
+            white-space: pre-wrap;
+            word-break: break-all;
+            padding: 1px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+        .log-line:hover {
+            background: rgba(255,255,255,0.03);
+        }
+        .log-INFO { color: #cdd6f4; }
+        .log-STEP { color: #89b4fa; }
+        .log-SUCCESS { color: #a6e3a1; }
+        .log-WARN { color: #f9e2af; }
+        .log-ERROR { color: #f38ba8; font-weight: bold; }
+        .log-DEBUG { color: #585b70; font-style: italic; }
+        .log-time { color: #585b70; }
+        .log-INFO .log-level { color: #6c7086; }
+        .log-SUCCESS .log-level { color: #a6e3a1; }
+        .log-ERROR .log-level { color: #f38ba8; }
+        .log-WARN .log-level { color: #f9e2af; }
+        .log-STEP .log-level { color: #89b4fa; }
+        
+        .log-status-running { color: #f9e2af; font-size: 11px; margin-left: 8px; }
+        .log-status-done { color: #a6e3a1; font-size: 11px; margin-left: 8px; }
+        .btn-small {
+            padding: 4px 12px; border-radius: 4px; border: 1px solid #d9d9d9;
+            background: #fff; cursor: pointer; font-size: 12px;
+        }
     </style>
 </head>
 <body>
@@ -174,6 +216,7 @@
             <a href="index.html" class="nav-item">用例管理</a>
             <a href="execute.html" class="nav-item active">执行记录</a>
             <a href="report.html" class="nav-item">测试报告</a>
+            <a href="device.html" class="nav-item">📱 设备</a>
         </div>
         <div></div>
     </div>
@@ -290,15 +333,11 @@
                     let html = `
                         <div class="detail-row">
                             <div class="detail-label">执行ID</div>
-                            <div class="detail-value">#${execution.id}</div>
-                        </div>
-                        <div class="detail-row">
-                            <div class="detail-label">执行状态</div>
-                            <div class="detail-value">${execution.status === 'completed' ? '已完成' : '执行中'}</div>
+                            <div class="detail-value">#${execution.id} <span class="status-badge status-${execution.status}">${execution.status === 'completed' ? '已完成' : execution.status === 'running' ? '执行中' : '失败'}</span></div>
                         </div>
                         <div class="detail-row">
                             <div class="detail-label">总计/通过/失败</div>
-                            <div class="detail-value">${execution.total_count} / ${execution.pass_count} / ${execution.fail_count}</div>
+                            <div class="detail-value">${execution.total_count || 0} / ${execution.pass_count || 0} / ${execution.fail_count || 0}</div>
                         </div>
                         <div class="detail-row">
                             <div class="detail-label">执行时间</div>
@@ -323,7 +362,7 @@
                             <tr style="border-bottom: 1px solid #f0f0f0;">
                                 <td style="padding: 8px 12px; font-size: 12px;">${d.case_title || '#' + d.case_id}</td>
                                 <td style="padding: 8px 12px; font-size: 12px;">${d.case_module || '-'}</td>
-                                <td style="padding: 8px 12px; font-size: 12px;" class="result-${d.status === 'passed' ? 'pass' : 'fail'}">${d.status === 'passed' ? '通过' : '失败'}</td>
+                                <td style="padding: 8px 12px; font-size: 12px;" class="result-${d.status === 'passed' ? 'pass' : 'fail'}">${d.status === 'passed' ? '✅ 通过' : '❌ 失败'}</td>
                                 <td style="padding: 8px 12px; font-size: 12px;">${d.execution_time ? d.execution_time + 's' : '-'}</td>
                             </tr>
                         `;
@@ -333,17 +372,82 @@
                                 </tbody>
                             </table>
                         </div>
+                        <div style="margin-top: 20px;">
+                            <div style="font-weight: 600; margin-bottom: 12px;">
+                                执行日志
+                                <button class="btn-small" onclick="loadLogs(${executionId}, null)" style="margin-left: 12px;">刷新日志</button>
+                            </div>
+                            <div class="log-container" id="logContainer">
+                                <div class="log-line" style="color: #585b70;">正在加载日志...</div>
+                            </div>
+                        </div>
                     `;
                     
                     document.getElementById('detailContent').innerHTML = html;
                     document.getElementById('detailModal').classList.add('active');
+                    
+                    // 加载日志
+                    loadLogs(executionId, null);
+                    
+                    // 如果还在执行中，每5秒自动刷新
+                    if (execution.status === 'running') {
+                        window._logTimer = setInterval(() => {
+                            loadLogs(executionId, null);
+                            // 同时刷新执行状态
+                            fetch(`${API_BASE}/executions/${executionId}`).then(r => r.json()).then(d => {
+                                if (d.code === 0 && d.data.execution.status !== 'running') {
+                                    clearInterval(window._logTimer);
+                                }
+                            });
+                        }, 5000);
+                    }
                 }
             } catch (error) {
                 console.error('加载详情失败:', error);
             }
         }
         
+        async function loadLogs(executionId, caseId) {
+            try {
+                let url = `${API_BASE}/executions/${executionId}/logs`;
+                if (caseId) url += `?case_id=${caseId}`;
+                
+                const response = await fetch(url);
+                const result = await response.json();
+                
+                if (result.code === 0) {
+                    const logs = result.data.logs;
+                    const container = document.getElementById('logContainer');
+                    
+                    if (!logs || logs.length === 0) {
+                        container.innerHTML = '<div class="log-line" style="color: #585b70;">暂无日志</div>';
+                        return;
+                    }
+                    
+                    container.innerHTML = logs.map(l => {
+                        const levelClass = `log-${l.level}`;
+                        const time = l.created_at ? l.created_at.substr(11, 8) : '';
+                        const icons = { 'INFO': 'i', 'STEP': '◆', 'SUCCESS': '✓', 'WARN': '△', 'ERROR': '✗', 'DEBUG': '·' };
+                        const icon = icons[l.level] || ' ';
+                        return `<div class="log-line ${levelClass}">
+                            <span class="log-time">${time}</span>
+                            <span class="log-level"> ${icon} </span>
+                            ${l.message}
+                        </div>`;
+                    }).join('');
+                    
+                    container.scrollTop = container.scrollHeight;
+                }
+            } catch (error) {
+                console.error('加载日志失败:', error);
+            }
+        }
+        
         function closeDetailModal() {
+            if (window._logTimer) {
+                clearInterval(window._logTimer);
+                window._logTimer = null;
+            }
             document.getElementById('detailModal').classList.remove('active');
         }
     </script>

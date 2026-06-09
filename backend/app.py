@@ -17,6 +17,10 @@ CORS(app)
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'database.db')
 
+# 初始化日志表
+from execution_logger import init_logs_table, ExecutionLogger
+init_logs_table()
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -101,8 +105,8 @@ def create_case():
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
-        INSERT INTO cases (title, module, priority, pre_condition, steps, expected_result, status, mini_program)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO cases (title, module, priority, pre_condition, steps, expected_result, status, mini_program, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))
     ''', (data.get('title',''), data.get('module',''), data.get('priority','P2'),
           data.get('pre_condition',''), data.get('steps',''), data.get('expected_result',''),
           data.get('status','active'), data.get('mini_program','职悟空')))
@@ -117,7 +121,7 @@ def update_case(case_id):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
-        UPDATE cases SET title=?, module=?, priority=?, pre_condition=?, steps=?, expected_result=?, status=?, mini_program=?, updated_at=CURRENT_TIMESTAMP
+        UPDATE cases SET title=?, module=?, priority=?, pre_condition=?, steps=?, expected_result=?, status=?, mini_program=?, updated_at=datetime('now','localtime')
         WHERE id=?
     ''', (data.get('title',''), data.get('module',''), data.get('priority','P2'),
           data.get('pre_condition',''), data.get('steps',''), data.get('expected_result',''),
@@ -142,7 +146,7 @@ def execute_cases():
     """执行选中的用例 - 使用Airtest"""
     data = request.json
     case_ids = data.get('case_ids', [])
-    device_serial = data.get('device_serial', '')  # 可选：指定设备
+    device_serial = data.get('device_serial', '')
     
     if not case_ids:
         return jsonify({'code': 1, 'message': '未选择用例'})
@@ -156,26 +160,36 @@ def execute_cases():
     cases = [dict(row) for row in cursor.fetchall()]
     
     if not cases:
+        conn.close()
         return jsonify({'code': 1, 'message': '未找到用例'})
     
     # 创建执行记录
     cursor.execute('''
-        INSERT INTO executions (case_ids, status, total_count) VALUES (?, 'running', ?)
+        INSERT INTO executions (case_ids, status, total_count, created_at) VALUES (?, 'running', ?, datetime('now','localtime'))
     ''', (json.dumps(case_ids), len(case_ids)))
     execution_id = cursor.lastrowid
     conn.commit()
     conn.close()
     
-    # 启动后台执行（这里先模拟，实际会用Airtest）
+    # 创建日志器
+    log = ExecutionLogger(execution_id)
+    log.info(f'执行启动: {len(cases)} 个用例')
+    for c in cases:
+        log.info(f'  用例 #{c["id"]}: {c["title"]}', case_id=c['id'])
+    
+    # 后台线程执行
     import threading
     def run_tests():
         try:
             from airtest_runner import AirtestRunner
+            
+            log.section('连接设备')
+            
             runner = AirtestRunner(device_serial=device_serial if device_serial else None)
             
             # 连接设备
-            if not runner.connect_device():
-                # 更新为失败
+            if not runner.connect_device(logger=log):
+                log.error('设备连接失败，终止执行')
                 conn2 = get_db()
                 cursor2 = conn2.cursor()
                 cursor2.execute('UPDATE executions SET status=? WHERE id=?', ('failed', execution_id))
@@ -183,55 +197,108 @@ def execute_cases():
                 conn2.close()
                 return
             
-            # 启动微信并打开小程序
+            log.success('设备连接成功')
+            
+            # 启动微信
+            log.section('启动微信并打开小程序')
+            
             mini_program = cases[0].get('mini_program', '职悟空')
-            runner.start_wechat()
-            runner.open_mini_program(mini_program)
+            
+            log.info(f'启动微信...')
+            runner.start_wechat(logger=log)
+            log.success('微信启动完成')
+            
+            log.info(f'打开小程序: {mini_program}')
+            runner.open_mini_program(mini_program, logger=log)
+            log.success(f'小程序已打开')
             
             # 执行每个用例
+            log.section(f'执行测试 ({len(cases)} 个用例)')
+            
             results = []
-            for case in cases:
+            for i, case in enumerate(cases):
+                case_id = case['id']
+                log.info(f'开始执行 —— {case["title"]}', case_id=case_id)
+                
                 output_dir = f"reports/airtest/exec_{execution_id}/case_{case['id']}"
-                result = runner.execute_case(case, output_dir)
-                results.append(result)
+                
+                try:
+                    result = runner.execute_case(case, output_dir, logger=log)
+                    results.append(result)
+                    
+                    if result['status'] == 'passed':
+                        log.success(f'用例执行通过 ✅ (耗时: {result.get("duration", 0)}s)', case_id=case_id)
+                    else:
+                        log.error(f'用例执行失败 ❌: {result.get("error", "未知错误")}', case_id=case_id)
+                    
+                    # 保存截图路径
+                    screenshots = result.get('screenshots', [])
+                    if screenshots:
+                        log.info(f'截图: {screenshots[-1]}', case_id=case_id)
+                    
+                except Exception as case_err:
+                    log.error(f'用例执行异常: {case_err}', case_id=case_id)
+                    results.append({
+                        'case_id': case_id,
+                        'status': 'failed',
+                        'error': str(case_err),
+                        'duration': 0,
+                        'screenshots': []
+                    })
                 
                 # 保存执行详情
                 conn2 = get_db()
                 cursor2 = conn2.cursor()
-                screenshots = json.dumps(result.get('screenshots', []))
+                r = results[-1]
+                screenshots = json.dumps(r.get('screenshots', []))
                 cursor2.execute('''
                     INSERT INTO execution_details (execution_id, case_id, status, error_message, screenshot_path, execution_time)
                     VALUES (?, ?, ?, ?, ?, ?)
-                ''', (execution_id, case['id'], result['status'], result.get('error',''), screenshots, result.get('duration',0)))
+                ''', (execution_id, case_id, r['status'], r.get('error',''), screenshots, r.get('duration',0)))
                 conn2.commit()
                 conn2.close()
             
-            # 更新执行记录
+            # 更新执行结果
             conn2 = get_db()
             cursor2 = conn2.cursor()
             pass_count = sum(1 for r in results if r['status'] == 'passed')
+            fail_count = len(results) - pass_count
             cursor2.execute('''
                 UPDATE executions SET status='completed', pass_count=?, fail_count=? WHERE id=?
-            ''', (pass_count, len(results) - pass_count, execution_id))
+            ''', (pass_count, fail_count, execution_id))
             conn2.commit()
             conn2.close()
             
+            # 汇总日志
+            log.info('')
+            log.section('执行完成')
+            rate = round(pass_count/len(results)*100, 1) if results else 0
+            log.info(f'总计: {len(results)}  |  通过: {pass_count}  |  失败: {fail_count}  |  通过率: {rate}%')
+            
         except Exception as e:
-            print(f"执行失败: {e}")
-            conn2 = get_db()
-            cursor2 = conn2.cursor()
-            cursor2.execute('UPDATE executions SET status=? WHERE id=?', ('failed', execution_id))
-            conn2.commit()
-            conn2.close()
+            log.error(f'执行异常: {e}')
+            import traceback
+            log.debug(traceback.format_exc())
+            try:
+                conn2 = get_db()
+                cursor2 = conn2.cursor()
+                cursor2.execute('UPDATE executions SET status=? WHERE id=?', ('failed', execution_id))
+                conn2.commit()
+                conn2.close()
+            except:
+                pass
     
-    # 启动后台线程执行
     t = threading.Thread(target=run_tests, daemon=True)
     t.start()
     
     return jsonify({
         'code': 0,
         'message': '执行已启动',
-        'data': {'execution_id': execution_id, 'total': len(cases)}
+        'data': {
+            'execution_id': execution_id,
+            'total': len(cases),
+            'cases': [{'id': c['id'], 'title': c['title']} for c in cases]
+        }
     })
 
 @app.route('/api/executions', methods=['GET'])
@@ -263,6 +330,16 @@ def get_execution_detail(execution_id):
     
     conn.close()
     return jsonify({'code': 0, 'data': {'execution': dict(execution), 'details': details}})
+
+# ==================== 执行日志 API ====================
+
+@app.route('/api/executions/<int:execution_id>/logs', methods=['GET'])
+def get_execution_logs(execution_id):
+    """获取执行日志"""
+    case_id = request.args.get('case_id', type=int)
+    logs = ExecutionLogger.get_logs_api(execution_id, case_id)
+    summary = ExecutionLogger(execution_id).get_summary()
+    return jsonify({'code': 0, 'data': {'logs': logs, 'summary': summary}})
 
 @app.route('/api/modules', methods=['GET'])
 def get_modules():
