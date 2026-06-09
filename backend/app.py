@@ -200,17 +200,10 @@ def execute_cases():
             log.success('设备连接成功')
             
             # 启动微信
-            log.section('启动微信并打开小程序')
+            log.section('启动微信')
             
-            mini_program = cases[0].get('mini_program', '职悟空')
-            
-            log.info(f'启动微信...')
             runner.start_wechat(logger=log)
-            log.success('微信启动完成')
-            
-            log.info(f'打开小程序: {mini_program}')
-            runner.open_mini_program(mini_program, logger=log)
-            log.success(f'小程序已打开')
+            log.success('微信已启动')
             
             # 执行每个用例
             log.section(f'执行测试 ({len(cases)} 个用例)')
@@ -419,4 +412,4 @@ if __name__ == '__main__':
     print("=" * 50)
     print("服务地址: http://localhost:5000")
     print("=" * 50)
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=False, host='0.0.0.0', port=5000)

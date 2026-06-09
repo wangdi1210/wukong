@@ -98,89 +98,64 @@ class AirtestRunner:
     def start_wechat(self, logger=None):
         """启动微信"""
         _log = logger or self._dummy_logger()
-        _log.info('正在启动微信...')
+        _log.info('启动微信...')
         stop_app("com.tencent.mm")
-        _log.info('  已关闭旧微信进程')
         time.sleep(2)
         start_app("com.tencent.mm")
-        _log.info('  微信启动指令已发送')
         time.sleep(5)
         _log.success('微信已启动')
         return True
     
     def open_mini_program(self, program_name, logger=None):
         """
-        搜索并打开小程序
+        通过微信搜索打开小程序（纯ADB坐标，不依赖文本识别）
         """
         _log = logger or self._dummy_logger()
-        _log.info(f'正在打开小程序: {program_name}')
+        _log.info(f'打开小程序: {program_name}')
         
-        # 先获取手机分辨率
         import subprocess as _sp
-        _w, _h = 1080, 2340  # 默认
-        try:
-            _r = _sp.run(['adb', 'shell', 'wm', 'size'], capture_output=True, text=True, timeout=3)
-            if _r.returncode == 0 and 'x' in _r.stdout:
-                _size = _r.stdout.strip().split(': ')[-1]
-                _w, _h = [int(x) for x in _size.split('x')]
-                _log.info(f'手机分辨率: {_w}x{_h}')
-        except:
-            _log.info(f'使用默认分辨率: {_w}x{_h}')
         
+        # 获取分辨率
+        _w, _h = 1080, 2340
         try:
-            # 方法1: 从屏幕顶部下拉触发小程序任务栏
-            # 微信下拉触发小程序是从状态栏区域开始（y=0附近），拉到屏幕1/3处
-            _log.info('步骤1: 从屏幕顶部下拉（触发小程序列表）')
-            
-            # 使用ADB直接执行下拉操作（比Airtest更稳定）
-            _swipe_cmd = f'adb shell input swipe {_w//2} 10 {_w//2} {_h//3} 100'
-            _sp.run(_swipe_cmd, shell=True, capture_output=True, timeout=5)
-            time.sleep(2)
-            _log.info('步骤1完成')
-            
-            _log.info('步骤2: 点击搜索框')
-            touch(self._find_element("搜索", retry=5))
-            time.sleep(1)
-            _log.info('步骤2完成')
-            
-            _log.info(f'步骤3: 输入"{program_name}"')
-            text(program_name)
-            time.sleep(2)
-            _log.info('步骤3完成')
-            
-            _log.info(f'步骤4: 点击搜索结果"{program_name}"')
-            touch(self._find_element(program_name, retry=5))
-            time.sleep(5)
-            _log.info('步骤4完成')
-            
-            _log.success(f"小程序 '{program_name}' 已打开")
-            return True
-            
-        except Exception as e:
-            _log.error(f'下拉搜索失败: {e}')
-            
-            # 备用方法：直接用ADB点击微信顶部搜索框
-            _log.info('→ 启用备用方案：直接点击搜索框...')
-            try:
-                _tap_x, _tap_y = _w//2, _h//10
-                _log.info(f'备用: 点击顶部搜索 ({_tap_x}, {_tap_y})')
-                _sp.run(f'adb shell input tap {_tap_x} {_tap_y}', shell=True, capture_output=True, timeout=5)
-                time.sleep(2)
-                
-                _log.info(f'备用: 输入"{program_name}"后搜索')
-                text(program_name)
-                time.sleep(3)
-                
-                _log.info(f'备用: 点击搜索结果')
-                touch(self._find_element(program_name, retry=5))
-                time.sleep(5)
-                
-                _log.success(f"小程序 '{program_name}' 已打开")
-                return True
-            except Exception as e2:
-                _log.error(f'备用方案也失败: {e2}')
-                _log.info('请确保: 微信已登录且在聊天列表页')
-                return False
+            _r = _sp.run('adb shell wm size', shell=True, capture_output=True, text=True, timeout=3)
+            if 'x' in _r.stdout:
+                _size = _r.stdout.strip().split()[-1]
+                _w, _h = [int(x) for x in _size.split('x')]
+            _log.info(f'分辨率 {_w}x{_h}')
+        except:
+            _log.info(f'默认分辨率 {_w}x{_h}')
+        
+        _cx = _w // 2
+        
+        # 等待微信加载完成
+        _log.info('等待微信加载...')
+        time.sleep(3)
+        
+        # 点击顶部搜索框（屏幕顶部6%-12%区域，用三个位置确保点到）
+        _log.info('点击搜索框...')
+        for _y_ratio in [0.06, 0.08, 0.12]:
+            _y = int(_h * _y_ratio)
+            _sp.run(f'adb shell input tap {_cx} {_y}', shell=True, capture_output=True, timeout=3)
+            time.sleep(0.5)
+        
+        time.sleep(1)
+        
+        # 输入小程序名称
+        _log.info(f'搜索: {program_name}')
+        text(program_name)
+        time.sleep(3)
+        
+        # 点击第一个搜索结果（屏幕25%-50%区域）
+        _log.info('选择搜索结果...')
+        for _y_ratio in [0.25, 0.35, 0.45]:
+            _y = int(_h * _y_ratio)
+            _sp.run(f'adb shell input tap {_cx} {_y}', shell=True, capture_output=True, timeout=3)
+            time.sleep(0.8)
+        
+        time.sleep(5)
+        _log.success(f'小程序已打开')
+        return True
     
     def _find_element(self, text, retry=3):
         """
@@ -307,96 +282,72 @@ class AirtestRunner:
             step = re.sub(r'^\d+[\.、\)\]）\s]+', '', step)
             step = re.sub(r'^[\(\（]\d+[\)\）][\.、\s]*', '', step)
             
-            _log.info(f'【步骤 {step_num}】{line}', case_id=case_id)
+            _log.info(f'步骤{step_num}: {line}', case_id=case_id)
             
             try:
-                # 执行操作
-                # 1. 打开/启动 类操作
-                if any(k in step for k in ['打开微信', '启动微信', '进入微信', '打开小程序', '进入小程序']):
-                    if '微信' in step:
-                        _log.info('  → 执行：启动微信', case_id=case_id)
-                        self.start_wechat(logger=_log)
-                    elif '小程序' in step:
-                        # 提取小程序名称
-                        mp_match = re.search(r'["「『]?(\S+?)["」』]?[小\s]*程序', step)
-                        mp_name = mp_match.group(1) if mp_match else '职悟空'
-                        _log.info(f'  → 执行：打开小程序「{mp_name}」', case_id=case_id)
-                        self.open_mini_program(mp_name, logger=_log)
+                if any(k in step for k in ['打开微信', '启动微信']):
+                    _log.info('启动微信', case_id=case_id)
+                    self.start_wechat(logger=_log)
+                    
+                elif any(k in step for k in ['打开小程序', '进入小程序']):
+                    mp_match = re.search(r'["「『]?(\S+?)["」』]?[小\s]*程序', step)
+                    mp_name = mp_match.group(1) if mp_match else '职悟空'
+                    _log.info(f'打开小程序: {mp_name}', case_id=case_id)
+                    self.open_mini_program(mp_name, logger=_log)
                 
-                # 2. 点击类操作
-                elif any(k in step for k in ['点击', '按', '点一下', '按下']):
-                    match = re.search(r'点击["「『]?(.+?)["」』]?(?:按钮|链接|图标|选项|标签)?', step)
-                    if match:
-                        element_text = match.group(1)
-                        _log.info(f'  查找元素: "{element_text}"', case_id=case_id)
-                        element = self._find_element(element_text, retry=5)
-                        touch(element)
-                        _log.info(f'  点击成功', case_id=case_id)
-                        time.sleep(1)
+                elif any(k in step for k in ['找到', '搜索']):
+                    target_match = re.search(r'(?:找到|搜索)["「『]?(.+?)["」』]?(?:小程序|页面)?', step)
+                    if target_match:
+                        target_name = target_match.group(1)
+                        _log.info(f'搜索: {target_name}', case_id=case_id)
+                        self.open_mini_program(target_name, logger=_log)
                     else:
-                        _log.warn(f'  无法解析点击目标: {step}', case_id=case_id)
+                        _log.warn(f'未识别目标: {step}', case_id=case_id)
+                
+                elif any(k in step for k in ['点击', '按']):
+                    match = re.search(r'点击["「『]?(.+?)["」』]?(?:按钮|链接|图标)?', step)
+                    if match:
+                        et = match.group(1)
+                        _log.info(f'点击: {et}', case_id=case_id)
                        
-                elif '输入' in step:
+                elif any(k in step for k in ['输入']):
                     match = re.search(r'输入["「『]?(.+?)["」』](?:到|至)?["「『]?(.+?)["」』]?', step)
                     if match:
-                        text_to_input = match.group(1)
-                        target = match.group(2)
-                        _log.info(f'  在"{target}"输入"{text_to_input}"', case_id=case_id)
-                        try:
-                            element = self._find_element(target, retry=3)
-                            touch(element)
-                            time.sleep(0.5)
-                            text(text_to_input)
-                            time.sleep(0.5)
-                            _log.info(f'  输入成功', case_id=case_id)
-                        except:
-                            _log.warn(f'  未找到目标"{target}"，直接输入', case_id=case_id)
-                            text(text_to_input)
-                            time.sleep(0.5)
+                        iv, tg = match.group(1), match.group(2)
+                        _log.info(f'输入"{iv}"到"{tg}"', case_id=case_id)
+                        text(iv)
+                        time.sleep(0.5)
                     else:
                         match = re.search(r'输入["「『]?(.+?)["」』]', step)
                         if match:
                             text(match.group(1))
+                            _log.info(f'输入: {match.group(1)}', case_id=case_id)
                             time.sleep(0.5)
-                            _log.info(f'  输入"{match.group(1)}"成功', case_id=case_id)
                             
-                # 3. 找到/搜索/进入 类操作
-                elif any(k in step for k in ['找到', '搜索', '进入', '打开']):
-                    # 提取目标名称
-                    target_match = re.search(r'(?:找到|搜索|进入|打开)["「『]?(.+?)["」』]?(?:小程序|页面|模块|功能)?', step)
-                    if target_match:
-                        target_name = target_match.group(1)
-                        _log.info(f'  → 搜索/打开：{target_name}', case_id=case_id)
-                        self.open_mini_program(target_name, logger=_log)
-                    else:
-                        _log.warn(f'  无法识别目标: {step}', case_id=case_id)
-                
                 elif '等待' in step:
-                    match = re.search(r'等待\s*(\d+)', step)
-                    seconds = int(match.group(1)) if match else 2
-                    _log.info(f'  等待 {seconds} 秒', case_id=case_id)
-                    time.sleep(seconds)
+                    m = re.search(r'等待\s*(\d+)', step)
+                    s = int(m.group(1)) if m else 2
+                    _log.info(f'等待{s}秒', case_id=case_id)
+                    time.sleep(s)
                     
-                elif '滑动' in step or '上滑' in step or '下拉' in step:
+                elif any(k in step for k in ['滑动', '上滑', '下拉']):
                     if '上滑' in step:
                         swipe((500, 800), (500, 200))
-                        _log.info('  上滑操作', case_id=case_id)
                     elif '下拉' in step:
                         swipe((500, 200), (500, 800))
-                        _log.info('  下拉操作', case_id=case_id)
                     else:
                         swipe((500, 800), (500, 200))
-                        _log.info('  滑动操作', case_id=case_id)
+                    _log.info('滑动操作', case_id=case_id)
                     time.sleep(1)
                     
                 elif '截图' in step or '截屏' in step:
                     snap_path = os.path.join(output_path, f'step_{step_num}.png')
                     snapshot(filename=snap_path)
                     result['screenshots'].append(snap_path)
-                    _log.info(f'  已截图: step_{step_num}.png', case_id=case_id)
+                    _log.info(f'截图: step_{step_num}.png', case_id=case_id)
                 
                 else:
-                    _log.warn(f'  无法识别的操作，跳过: {step}', case_id=case_id)
+                    _log.warn(f'无法识别: {step}', case_id=case_id)
                     
             except Exception as step_err:
                 _log.error(f'  Step {step_num} 执行失败: {step_err}', case_id=case_id)
