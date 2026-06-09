@@ -141,10 +141,14 @@ class AirtestRunner:
         
         time.sleep(1)
         
-        # 输入小程序名称
-        _log.info(f'搜索: {program_name}')
-        text(program_name)
-        time.sleep(3)
+            # 输入小程序名称（用ADB替代Airtest的text，绕过Poco）
+            _log.info(f'搜索: {program_name}')
+            # 先用ADB输入，失败再用Airtest兜底
+            try:
+                _sp.run(f'adb shell input text "{program_name}"', shell=True, capture_output=True, timeout=5)
+            except:
+                text(program_name)
+            time.sleep(3)
         
         # 点击第一个搜索结果（屏幕25%-50%区域）
         _log.info('选择搜索结果...')
@@ -313,15 +317,22 @@ class AirtestRunner:
                 elif any(k in step for k in ['输入']):
                     match = re.search(r'输入["「『]?(.+?)["」』](?:到|至)?["「『]?(.+?)["」』]?', step)
                     if match:
-                        iv, tg = match.group(1), match.group(2)
-                        _log.info(f'输入"{iv}"到"{tg}"', case_id=case_id)
-                        text(iv)
+                        iv = match.group(1)
+                        _log.info(f'输入: {iv}', case_id=case_id)
+                        try:
+                            _sp.run(f'adb shell input text "{iv}"', shell=True, capture_output=True, timeout=3)
+                        except:
+                            text(iv)
                         time.sleep(0.5)
                     else:
                         match = re.search(r'输入["「『]?(.+?)["」』]', step)
                         if match:
-                            text(match.group(1))
-                            _log.info(f'输入: {match.group(1)}', case_id=case_id)
+                            iv = match.group(1)
+                            try:
+                                _sp.run(f'adb shell input text "{iv}"', shell=True, capture_output=True, timeout=3)
+                            except:
+                                text(iv)
+                            _log.info(f'输入: {iv}', case_id=case_id)
                             time.sleep(0.5)
                             
                 elif '等待' in step:
